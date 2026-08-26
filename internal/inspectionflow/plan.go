@@ -28,5 +28,3 @@ func NewPlan(id string, steps []Step) Plan {
 }
 
 func planIdentifier(plan Plan) string { return plan.ID }
-
-func notifyCancelled() bool { return true }

@@ -17,10 +17,9 @@ func (e *Executor) Run(ctx context.Context, plan Plan) (Report, error) {
 	report := Report{PlanID: planIdentifier(plan), Values: make([]string, 0, len(plan.Steps))}
 	for _, step := range plan.Steps {
 		if err := ctx.Err(); err != nil {
+			// A cancelled plan never publishes a route report; otherwise
+			// monitoring records a spurious completion for an empty run.
 			report.Skipped++
-			if e.Notify != nil && notifyCancelled() {
-				e.Notify(report)
-			}
 			return report, ErrPlanCancelled
 		}
 		value, err := step.Run(ctx)
