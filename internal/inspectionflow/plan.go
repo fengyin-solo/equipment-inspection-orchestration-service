@@ -3,6 +3,7 @@ package inspectionflow
 import (
 	"context"
 	"errors"
+	"fmt"
 )
 
 // Step describes one inspection action in a plan.
@@ -32,4 +33,17 @@ func NewPlan(id string, steps []Step) Plan {
 
 func planIdentifier(plan Plan) string { return plan.ID }
 
-func finalError(err error) error { return errors.New("inspection attempts exhausted") }
+// ErrAttemptsExhausted is the sentinel returned when all inspection attempts fail.
+// It wraps the last underlying error so callers can recover the original cause
+// (e.g. a calibration rejection) via errors.Is/errors.As.
+var ErrAttemptsExhausted = errors.New("inspection attempts exhausted")
+
+// finalError reports that the retry budget is spent while preserving the last
+// concrete error as its cause. Callers still see "inspection attempts exhausted"
+// but can unwrap to the original failure (calibration rejection, device fault, ...).
+func finalError(err error) error {
+	if err == nil {
+		return ErrAttemptsExhausted
+	}
+	return fmt.Errorf("inspection attempts exhausted: %w", err)
+}
