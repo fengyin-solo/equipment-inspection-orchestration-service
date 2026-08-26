@@ -25,6 +25,11 @@ func (e *Executor) Run(ctx context.Context, plan Plan) (Report, error) {
 			report.Failed++
 			return report, err
 		}
+		// 采集可能在返回的瞬间被取消：取消后不再纳入新的巡检结果，也不发布报告。
+		if err := ctx.Err(); err != nil {
+			report.Skipped++
+			return report, ErrPlanCancelled
+		}
 		report.Values = append(report.Values, value)
 	}
 	if e.Notify != nil {
@@ -49,6 +54,11 @@ func (ParallelExecutor) Run(ctx context.Context, plan Plan) (Report, error) {
 				return
 			}
 			values[i], errs[i] = step.Run(ctx)
+			// 采集可能在返回的瞬间被取消：标记该步为已取消，丢弃这一份值。
+			if ctx.Err() != nil {
+				values[i] = ""
+				errs[i] = ErrPlanCancelled
+			}
 		}(i, step)
 	}
 	wg.Wait()
@@ -63,6 +73,10 @@ func (ParallelExecutor) Run(ctx context.Context, plan Plan) (Report, error) {
 			continue
 		}
 		report.Values = append(report.Values, value)
+	}
+	// 任意一步命中取消即整体视为取消，取消后不产生完成结果。
+	if ctx.Err() != nil {
+		return report, ErrPlanCancelled
 	}
 	return report, nil
 }

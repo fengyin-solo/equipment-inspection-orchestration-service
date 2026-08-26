@@ -20,6 +20,10 @@ func (RetryExecutor) Run(ctx context.Context, attempts int, fn func(context.Cont
 		}
 		value, callErr := fn(ctx)
 		if callErr == nil {
+			// 采集可能在返回的瞬间被取消：取消后不产出新的值。
+			if ctx.Err() != nil {
+				return "", ErrPlanCancelled
+			}
 			return value, nil
 		}
 		err = callErr
