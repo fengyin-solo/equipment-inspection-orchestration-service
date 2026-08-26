@@ -39,11 +39,6 @@ type ParallelExecutor struct{}
 func (ParallelExecutor) Run(ctx context.Context, plan Plan) (Report, error) {
 	values := make([]string, len(plan.Steps))
 	errs := make([]error, len(plan.Steps))
-	type result struct {
-		value string
-		err   error
-	}
-	results := make(chan result, len(plan.Steps))
 	var wg sync.WaitGroup
 	for i, step := range plan.Steps {
 		wg.Add(1)
@@ -53,24 +48,24 @@ func (ParallelExecutor) Run(ctx context.Context, plan Plan) (Report, error) {
 				errs[i] = ErrPlanCancelled
 				return
 			}
-			value, err := step.Run(ctx)
-			values[i], errs[i] = value, err
-			results <- result{value: value, err: err}
+			values[i], errs[i] = step.Run(ctx)
 		}(i, step)
 	}
 	wg.Wait()
-	close(results)
-	report := Report{PlanID: plan.ID, Values: make([]string, 0, len(values))}
-	for result := range results {
-		if result.err != nil {
-			if errors.Is(result.err, ErrPlanCancelled) {
+	// Collect in plan order: values[i]/errs[i] are indexed by step position, so
+	// iterating the steps in order keeps the report aligned with the route even
+	// though steps finish concurrently.
+	report := Report{PlanID: plan.ID, Values: make([]string, 0, len(plan.Steps))}
+	for i := range plan.Steps {
+		if errs[i] != nil {
+			if errors.Is(errs[i], ErrPlanCancelled) {
 				report.Skipped++
 			} else {
 				report.Failed++
 			}
 			continue
 		}
-		report.Values = append(report.Values, orderValues([]string{result.value})...)
+		report.Values = append(report.Values, values[i])
 	}
 	return report, nil
 }
