@@ -53,16 +53,23 @@ func (ParallelExecutor) Run(ctx context.Context, plan Plan) (Report, error) {
 	}
 	wg.Wait()
 	report := Report{PlanID: plan.ID, Values: make([]string, 0, len(values))}
+	cancelled := false
 	for i, value := range values {
 		if errs[i] != nil {
-			if errors.Is(errs[i], ErrPlanCancelled) {
+			if errors.Is(errs[i], ErrPlanCancelled) || errors.Is(errs[i], context.Canceled) {
 				report.Skipped++
+				cancelled = true
 			} else {
 				report.Failed++
 			}
 			continue
 		}
 		report.Values = append(report.Values, value)
+	}
+	// Surface cancellation so callers don't mistake a half-run plan for success.
+	// A real step failure still wins over cancellation so it is reported as-is.
+	if cancelled {
+		return report, ErrPlanCancelled
 	}
 	return report, nil
 }
