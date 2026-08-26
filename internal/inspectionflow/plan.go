@@ -22,8 +22,13 @@ type Report struct {
 	Skipped int
 }
 
+// NewPlan builds an ordered inspection plan.
+// It snapshots steps so each plan owns an independent slice: reusing or
+// mutating the caller's steps afterwards cannot leak into an already-built plan.
 func NewPlan(id string, steps []Step) Plan {
-	return Plan{ID: id, Steps: steps}
+	cp := make([]Step, len(steps))
+	copy(cp, steps)
+	return Plan{ID: id, Steps: cp}
 }
 
 func planIdentifier(plan Plan) string { return plan.ID }
