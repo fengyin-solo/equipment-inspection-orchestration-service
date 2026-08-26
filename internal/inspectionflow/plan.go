@@ -29,4 +29,7 @@ func NewPlan(id string, steps []Step) Plan {
 
 func planIdentifier(plan Plan) string { return plan.ID }
 
-func copyReportValues(values []string) []string { return values }
+// copyReportValues 返回 values 的独立副本，使调用方后续修改自身的切片不会波及已保存的报告。
+func copyReportValues(values []string) []string {
+	return append(make([]string, 0, len(values)), values...)
+}

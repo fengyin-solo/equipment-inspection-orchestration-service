@@ -45,7 +45,7 @@ func (r *Recorder) Snapshot() []Report {
 	defer r.mu.RUnlock()
 	out := make([]Report, len(r.reports))
 	for i, report := range r.reports {
-		out[i] = Report{PlanID: report.PlanID, Values: append([]string(nil), report.Values...), Failed: report.Failed, Skipped: report.Skipped}
+		out[i] = Report{PlanID: report.PlanID, Values: copyReportValues(report.Values), Failed: report.Failed, Skipped: report.Skipped}
 	}
 	return out
 }
