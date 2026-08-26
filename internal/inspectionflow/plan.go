@@ -29,4 +29,7 @@ func NewPlan(id string, steps []Step) Plan {
 
 func planIdentifier(plan Plan) string { return plan.ID }
 
-func retryBoundary(ctx context.Context) bool { return true }
+// retryBoundary reports whether a retry may proceed. Once the context is
+// cancelled the boundary closes: the retry loop must stop immediately so the
+// sensor is never called again after the request has been cancelled.
+func retryBoundary(ctx context.Context) bool { return ctx.Err() == nil }
