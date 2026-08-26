@@ -15,7 +15,7 @@ type Executor struct {
 
 func (e *Executor) Run(ctx context.Context, plan Plan) (Report, error) {
 	report := Report{PlanID: plan.ID, Values: make([]string, 0, len(plan.Steps))}
-	for _, step := range plan.Steps {
+	for i, step := range plan.Steps {
 		if err := ctx.Err(); err != nil {
 			report.Skipped++
 			return report, ErrPlanCancelled
@@ -23,6 +23,11 @@ func (e *Executor) Run(ctx context.Context, plan Plan) (Report, error) {
 		value, err := step.Run(ctx)
 		if err != nil {
 			report.Failed++
+			report.Failures = append(report.Failures, StepFailure{
+				Index:  i,
+				Name:   step.Name,
+				Reason: err.Error(),
+			})
 			return report, err
 		}
 		report.Values = append(report.Values, value)
@@ -53,16 +58,25 @@ func (ParallelExecutor) Run(ctx context.Context, plan Plan) (Report, error) {
 	}
 	wg.Wait()
 	report := Report{PlanID: plan.ID, Values: make([]string, 0, len(values))}
+	var firstErr error
 	for i, value := range values {
 		if errs[i] != nil {
 			if errors.Is(errs[i], ErrPlanCancelled) {
 				report.Skipped++
 			} else {
 				report.Failed++
+				report.Failures = append(report.Failures, StepFailure{
+					Index:  i,
+					Name:   plan.Steps[i].Name,
+					Reason: errs[i].Error(),
+				})
+				if firstErr == nil {
+					firstErr = errs[i]
+				}
 			}
 			continue
 		}
 		report.Values = append(report.Values, value)
 	}
-	return report, nil
+	return report, firstErr
 }

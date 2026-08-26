@@ -14,12 +14,20 @@ type Plan struct {
 	Steps []Step
 }
 
+// StepFailure 记录某个巡检步骤执行失败的具体信息，便于调用方定位点位并展示失败原因。
+type StepFailure struct {
+	Index  int
+	Name   string
+	Reason string
+}
+
 // Report is the public result of one plan execution.
 type Report struct {
-	PlanID  string
-	Values  []string
-	Failed  int
-	Skipped int
+	PlanID   string
+	Values   []string
+	Failed   int
+	Skipped  int
+	Failures []StepFailure
 }
 
 func NewPlan(id string, steps []Step) Plan {

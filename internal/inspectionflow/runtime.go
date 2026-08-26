@@ -36,7 +36,7 @@ type Recorder struct {
 func (r *Recorder) Add(report Report) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.reports = append(r.reports, Report{PlanID: report.PlanID, Values: append([]string(nil), report.Values...), Failed: report.Failed, Skipped: report.Skipped})
+	r.reports = append(r.reports, cloneReport(report))
 }
 
 func (r *Recorder) Snapshot() []Report {
@@ -44,7 +44,21 @@ func (r *Recorder) Snapshot() []Report {
 	defer r.mu.RUnlock()
 	out := make([]Report, len(r.reports))
 	for i, report := range r.reports {
-		out[i] = Report{PlanID: report.PlanID, Values: append([]string(nil), report.Values...), Failed: report.Failed, Skipped: report.Skipped}
+		out[i] = cloneReport(report)
+	}
+	return out
+}
+
+// cloneReport 深拷贝 Report，确保 Failures 等切片字段不被外部修改影响。
+func cloneReport(report Report) Report {
+	out := Report{
+		PlanID:  report.PlanID,
+		Values:  append([]string(nil), report.Values...),
+		Failed:  report.Failed,
+		Skipped: report.Skipped,
+	}
+	if len(report.Failures) > 0 {
+		out.Failures = append([]StepFailure(nil), report.Failures...)
 	}
 	return out
 }
